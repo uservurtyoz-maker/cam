@@ -5,38 +5,43 @@ on:
     branches: [ main, master ]
   workflow_dispatch: {}
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
 
-      - name: Set up JDK 17
-        uses: actions/setup-java@v4
+      - name: Распаковать проект
+        run: unzip -o RemoteCam.zip -d proj
+
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Accept Android SDK licenses
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.5'
+
+      - name: Принять лицензии Android SDK
         run: yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
 
-      - name: Install required SDK packages
+      - name: Установить нужные пакеты SDK
         run: |
           $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager \
             "platform-tools" \
             "platforms;android-34" \
             "build-tools;34.0.0"
 
-      - name: Grant execute permission for gradlew
-        working-directory: app
-        run: chmod +x gradlew
+      - name: Собрать APK
+        working-directory: proj/app
+        run: gradle assembleDebug --no-daemon
 
-      - name: Build debug APK
-        working-directory: app
-        run: ./gradlew assembleDebug --stacktrace
-
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
+      - name: Выложить APK в Releases
+        uses: softprops/action-gh-release@v2
         with:
-          name: RemoteCam-debug-apk
-          path: app/app/build/outputs/apk/debug/app-debug.apk
+          tag_name: build-${{ github.run_number }}
+          files: proj/app/app/build/outputs/apk/debug/app-debug.apk
